@@ -1,0 +1,77 @@
+"""Paths, .env loading and persisted user settings."""
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+APP_NAME = "Lingo"
+
+FROZEN = getattr(sys, "frozen", False)
+# Folder with bundled resources (ui/, assets/).
+RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+# Folder the user sees: next to the .exe when packaged, the project root otherwise.
+HOME_DIR = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent.parent
+ASSETS_DIR = RES_DIR / "assets"
+
+DATA_DIR = Path(os.environ.get("APPDATA", Path.home())) / APP_NAME
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+SETTINGS_FILE = DATA_DIR / "settings.json"
+HISTORY_DB = DATA_DIR / "history.db"
+
+DEFAULTS = {
+    "translate_model": "gemini-3.5-flash-lite",
+    "grammar_model": "gemini-4-hydrogen",
+    "hotkey_translate": "ctrl+alt+t",
+    "hotkey_grammar": "ctrl+alt+g",
+    "theme": "system",          # light | dark | system
+    "always_on_top": False,
+    "auto_copy": False,
+    "start_with_windows": False,
+    "grammar_mode": "quick",    # quick | detailed
+    "explain_lang": "id",       # id | en  (language of grammar explanations)
+}
+
+MODEL_SUGGESTIONS = [
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-4-neon",
+]
+
+
+def load_api_key() -> str:
+    for p in (HOME_DIR / ".env", Path.cwd() / ".env"):
+        if p.exists():
+            load_dotenv(p, override=False)
+            break
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "API_KEY"):
+        val = (os.environ.get(name) or "").strip().strip('"').strip("'")
+        if val:
+            return val
+    return ""
+
+
+class Settings:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.data = dict(DEFAULTS)
+        try:
+            saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            self.data.update({k: v for k, v in saved.items() if k in DEFAULTS})
+        except (OSError, ValueError):
+            pass
+
+    def __getitem__(self, key):
+        return self.data[key]
+
+    def update(self, patch: dict) -> dict:
+        with self._lock:
+            for k, v in patch.items():
+                if k in DEFAULTS and isinstance(v, type(DEFAULTS[k])):
+                    self.data[k] = v.strip() if isinstance(v, str) else v
+            SETTINGS_FILE.write_text(json.dumps(self.data, indent=2), encoding="utf-8")
+            return dict(self.data)
