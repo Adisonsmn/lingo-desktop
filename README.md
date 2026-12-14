@@ -13,7 +13,8 @@ Select text in any app, press a hotkey, and Lingo shows the translation or the c
 ## Features
 
 - **Translate Indonesian ↔ English** with automatic language detection, including slang and informal phrasing ("mager", "gue", "ga bisa").
-- **"Refine with AI"** rewrites a translation so it sounds more natural to a native speaker.
+- **Formal / Informal tone** (Formal by default): formal for work emails and official messages, informal for chatting with friends. Switching tone re-translates the same text right away.
+- **"Refine with AI"** rewrites a translation so it sounds more natural to a native speaker, in the selected tone.
 - **English grammar check** with two modes:
   - **Quick**: only the corrected sentence, with removed words in red and added words in green.
   - **Detailed**: adds a card per mistake (Grammar, Spelling, Word choice…) with a short explanation in Indonesian or English.

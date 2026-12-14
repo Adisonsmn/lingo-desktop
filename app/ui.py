@@ -69,6 +69,7 @@ class UI:
         self.q: queue.Queue = queue.Queue()
         self.job = {"translate": 0, "grammar": 0}
         self.direction = "auto"
+        self.tone = "formal"  # every launch starts formal
         self.last_tr = None
         self.last_gr = None
         self.tab = "translate"
@@ -246,8 +247,17 @@ class UI:
         self.icon_btn(bar, "swap", self.swap, size=32).pack(side="left", padx=6)
         self.tgt_pill = ctk.CTkButton(bar, text="English", command=self.swap, **pill)
         self.tgt_pill.pack(side="left", fill="x", expand=True)
-        self.detected_lbl = ctk.CTkLabel(v, text="", font=self.f_label, text_color=C["muted"], height=18, anchor="w")
-        self.detected_lbl.pack(fill="x", padx=4, pady=(2, 6))
+        sub = ctk.CTkFrame(v, fg_color="transparent")
+        sub.pack(fill="x", pady=(6, 8))
+        self.detected_lbl = ctk.CTkLabel(sub, text="", font=self.f_label, text_color=C["muted"], anchor="w")
+        self.detected_lbl.pack(side="left", padx=4)
+        self.seg_tone = ctk.CTkSegmentedButton(
+            sub, values=["Formal", "Informal"], command=self.set_tone, font=self.f_label, height=26,
+            corner_radius=8, fg_color=C["subtle"], selected_color=C["card"],
+            selected_hover_color=C["card"], unselected_color=C["subtle"],
+            unselected_hover_color=C["outline"], text_color=C["text"])
+        self.seg_tone.set("Formal")
+        self.seg_tone.pack(side="right")
 
         inc = self.card(v)
         inc.pack(fill="x")
@@ -619,7 +629,7 @@ class UI:
         if not text:
             return self.tr_in.focus_set()
         self._start("translate")
-        r = self.app.translate(text, self.direction)
+        r = self.app.translate(text, self.direction, self.tone)
         self.job["translate"] = r["job"]
         self.render_langbar(r["src"])
 
@@ -628,9 +638,16 @@ class UI:
         if not t:
             return self.toast("Translate first, then refine")
         self._start("translate")
-        r = self.app.refine(t["source"], t["translation"], t["src"], t["tgt"])
+        r = self.app.refine(t["source"], t["translation"], t["src"], t["tgt"], self.tone)
         if r:
             self.job["translate"] = r["job"]
+
+    def set_tone(self, value):
+        self.tone = value.lower()
+        # Re-translate the current text right away in the new tone (instant if done before).
+        t = self.last_tr
+        if t and self.tr_in.get("1.0", "end-1c").strip() == t["source"] and t.get("tone", "formal") != self.tone:
+            self.run_translate()
 
     def show_translate(self, r):
         self._stop("translate")
@@ -643,7 +660,7 @@ class UI:
     def meta(r):
         if r.get("cached"):
             return "from history · instant"
-        return " · ".join(x for x in ("refined" if r.get("refined") else None,
+        return " · ".join(x for x in (r.get("tone"), "refined" if r.get("refined") else None,
                                       r.get("model"), f"{r['seconds']}s" if r.get("seconds") is not None else None) if x)
 
     # ================= grammar =================
@@ -757,6 +774,8 @@ class UI:
         bot.pack(fill="x", padx=12, pady=(4, 8))
         is_tr = it["kind"] == "translate"
         badge = f"{r.get('src', '').upper()} → {r.get('tgt', '').upper()}" if is_tr else "Grammar"
+        if is_tr and r.get("tone") == "informal":
+            badge += " · Informal"
         ctk.CTkLabel(bot, text=f"  {badge}  ", font=self.f_label, height=20, corner_radius=10,
                      fg_color=C["primary_cont" if is_tr else "success_cont"],
                      text_color=C["on_primary_cont" if is_tr else "on_success_cont"]).pack(side="left")
@@ -778,6 +797,8 @@ class UI:
             self.tr_count.configure(text=str(len(it["source"])))
             self.tr_err.pack_forget()
             self.render_langbar(r.get("src"))
+            self.tone = r.get("tone", "formal")
+            self.seg_tone.set(self.tone.capitalize())
             self.show_translate(r)
         else:
             self.show_view("grammar")

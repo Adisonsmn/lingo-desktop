@@ -132,30 +132,31 @@ class App:
             except pyperclip.PyperclipException:
                 logging.exception("Auto-copy failed")
 
-    def translate(self, text: str, direction: str = "auto"):
+    def translate(self, text: str, direction: str = "auto", tone: str = "formal"):
         text = (text or "").strip()
         if not text:
             return None
         src = detect(text) if direction == "auto" else direction.split("-")[0]
         tgt = "en" if src == "id" else "id"
         job = self._new_job()
-        sys_p, user_p = llm.translate_prompt(text, src, tgt)
-        self._run(job, "translate", History.key("translate", src, tgt, text), text, self.models_for("translate"),
+        sys_p, user_p = llm.translate_prompt(text, src, tgt, tone)
+        self._run(job, "translate", History.key("translate", src, tgt, tone, text), text, self.models_for("translate"),
                   sys_p, user_p, display=llm.clean,
-                  finish=lambda raw: {"source": text, "translation": llm.clean(raw), "src": src, "tgt": tgt})
+                  finish=lambda raw: {"source": text, "translation": llm.clean(raw), "src": src, "tgt": tgt,
+                                      "tone": tone})
         return {"job": job, "src": src, "tgt": tgt}
 
-    def refine(self, text: str, draft: str, src: str, tgt: str):
+    def refine(self, text: str, draft: str, src: str, tgt: str, tone: str = "formal"):
         text, draft = (text or "").strip(), (draft or "").strip()
         if not text or not draft:
             return None
         job = self._new_job()
-        sys_p, user_p = llm.refine_prompt(text, draft, src, tgt)
-        self._run(job, "translate", History.key("refine", src, tgt, text, draft), text,
+        sys_p, user_p = llm.refine_prompt(text, draft, src, tgt, tone)
+        self._run(job, "translate", History.key("refine", src, tgt, tone, text, draft), text,
                   self.models_for("grammar"),  # the stronger model first
                   sys_p, user_p, display=llm.clean,
                   finish=lambda raw: {"source": text, "translation": llm.clean(raw), "src": src, "tgt": tgt,
-                                      "refined": True})
+                                      "tone": tone, "refined": True})
         return {"job": job, "src": src, "tgt": tgt}
 
     def grammar(self, text: str, mode: str = "quick"):
