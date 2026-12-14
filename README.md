@@ -97,7 +97,8 @@ This creates `dist\Lingo\Lingo.exe` (about 47 MB) with PyInstaller and copies yo
 
 | Problem | Fix |
 |---|---|
-| Hotkey does nothing | Make sure Lingo is running (tray icon). Hotkeys also don't work while an app running as administrator is focused, unless Lingo is started as administrator too |
+| Hotkey does nothing | Make sure Lingo is running (tray icon). If Lingo shows "Hotkey sudah dipakai aplikasi lain", another app already owns that combination: pick a different one in Settings |
+| Selected text isn't picked up | Windows doesn't let Lingo copy from apps running as administrator. Start Lingo as administrator too, or paste the text manually |
 | "API key belum ada" / "API key tidak valid" | Check `API_KEY` in `.env` (next to `main.py`, or next to `Lingo.exe`), then restart Lingo |
 | "Server Gemini sedang sibuk" (503) or "Kuota/rate limit habis" (429) | Gemini is overloaded or your free-tier quota is used up. Wait a moment, or pick another model in Settings |
 | Something else went wrong | See the log file at `%APPDATA%\Lingo\lingo.log` |
@@ -124,7 +125,7 @@ run.bat            start without a console window
 build.bat          build dist\Lingo\Lingo.exe
 ```
 
-**How the hotkey works:** Lingo listens for the shortcut, sends `Ctrl+C` to the focused app to copy the selected text, restores your previous clipboard text, then opens and runs the request.
+**How the hotkey works:** Lingo registers the shortcut with Windows (`RegisterHotKey`), so the focused app never receives it (no clash with browser shortcuts). When pressed, Lingo sends `Ctrl+C` to the focused app to copy the selected text, restores your previous clipboard text, then opens and runs the request.
 
 ## License
 

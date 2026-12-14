@@ -42,7 +42,7 @@ def main():
     logging.info("Hotkeys: %s / %s%s", app.settings["hotkey_translate"], app.settings["hotkey_grammar"],
                  f" (failed: {failed})" if failed else "")
     if failed:
-        ui.root.after(500, lambda: ui.toast("Invalid hotkey: " + ", ".join(failed), 4000))
+        ui.root.after(500, lambda: ui.toast("Hotkey sudah dipakai aplikasi lain: " + ", ".join(failed) + " (ganti di Settings)", 5000))
     ui.tray = system.start_tray(lambda: ui.q.put(("show",)), lambda: ui.q.put(("quit",)))
     threading.Thread(target=app.llm.warm_up, daemon=True).start()
     ui.run()

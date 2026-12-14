@@ -51,7 +51,7 @@ class App:
         if (data["hotkey_translate"], data["hotkey_grammar"]) != (before["hotkey_translate"], before["hotkey_grammar"]):
             failed = self.apply_hotkeys()
             if failed:
-                errors.append("Hotkey tidak valid: " + ", ".join(failed))
+                errors.append("Hotkey tidak valid atau sudah dipakai aplikasi lain: " + ", ".join(failed))
         if data["start_with_windows"] != before["start_with_windows"]:
             try:
                 system.set_autostart(data["start_with_windows"])
