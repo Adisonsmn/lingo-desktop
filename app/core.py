@@ -86,6 +86,7 @@ class App:
             cached = self.history.lookup(cache_key)
             if cached:
                 cached["cached"] = True
+                self._auto_copy(cached)
                 emit({"type": "done", "job": job, "kind": kind, "result": cached})
                 return
             t0 = time.time()
@@ -115,13 +116,21 @@ class App:
             result["model"] = model
             result["seconds"] = round(time.time() - t0, 2)
             self.history.add(kind, cache_key, source, result)
-            if self.settings["auto_copy"]:
-                text = result.get("translation") or result.get("corrected") or ""
-                if text:
-                    pyperclip.copy(text)
+            self._auto_copy(result)
             emit({"type": "done", "job": job, "kind": kind, "result": result})
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _auto_copy(self, result: dict):
+        """'Auto-copy result' setting: put the translation / corrected text on the clipboard."""
+        if not self.settings["auto_copy"]:
+            return
+        text = result.get("translation") or result.get("corrected") or ""
+        if text:
+            try:
+                pyperclip.copy(text)
+            except pyperclip.PyperclipException:
+                logging.exception("Auto-copy failed")
 
     def translate(self, text: str, direction: str = "auto"):
         text = (text or "").strip()
