@@ -12,6 +12,7 @@ import pyperclip
 
 from . import system
 from .config import APP_NAME, ASSETS_DIR, MODEL_SUGGESTIONS
+from .tts import GEMINI_VOICES
 from .core import App
 from .langdetect import detect
 
@@ -38,7 +39,7 @@ ICON = {
     "pin": "", "pinned": "", "history": "", "settings": "", "copy": "",
     "x": "", "swap": "", "back": "", "delete": "", "search": "",
     "check": "", "bolt": "", "read": "", "error": "", "logo": "",
-    "chevron": "",
+    "chevron": "\uE70D", "volume": "\uE767", "stop": "\uE71A",
 }
 LANG = {"id": "Indonesian", "en": "English"}
 TYPE_BADGE = {  # issue type -> (bg, fg)
@@ -81,6 +82,8 @@ class UI:
 
         app.on_event = lambda e: self.q.put(("event", e))
         app.on_hotkey = lambda tab, text: self.q.put(("hotkey", tab, text))
+        app.on_tts = lambda playing, error: self.q.put(("tts", playing, error))
+        self._speak_btn = None
 
         self._debouncers = {}
         # We color the native title bar ourselves (_style_titlebar); CTk's own version
@@ -212,6 +215,10 @@ class UI:
         self.btn_history.pack(side="right", padx=2)
         self.btn_pin = self.icon_btn(self.bottom, "pin", self.toggle_pin)
         self.btn_pin.pack(side="right", padx=2)
+        self.btn_speed = ctk.CTkButton(self.bottom, text="1×", font=self.f_label_b, width=44, height=28,
+                                       corner_radius=8, fg_color="transparent", hover_color=C["subtle"],
+                                       text_color=C["muted"], command=self.toggle_speed)
+        self.btn_speed.pack(side="right", padx=2)
 
         # body
         self.body = ctk.CTkFrame(root, fg_color="transparent")
@@ -268,6 +275,7 @@ class UI:
         self.tr_count = ctk.CTkLabel(foot, text="0", font=self.f_label, text_color=C["muted"])
         self.icon_btn(foot, "x", lambda: self.clear(self.tr_in), size=24, small=True).pack(side="right")
         self.tr_count.pack(side="right", padx=6)
+        self.speak_btn(foot, self._speech_tr_in).pack(side="left")
         self.focus_border(self.tr_in, inc)
         self.tr_in.bind("<KeyRelease>", lambda e: self._on_tr_input(), add="+")
 
@@ -289,6 +297,7 @@ class UI:
         ctk.CTkButton(foot, text=f"{ICON['copy']}", font=self.f_icon_s, width=28, height=28, corner_radius=8,
                       fg_color="transparent", hover_color=C["subtle"], text_color=C["muted"],
                       command=lambda: self.copy(self.last_tr and self.last_tr["translation"])).pack(side="right")
+        self.speak_btn(foot, self._speech_tr_out, size=28).pack(side="right")
         self.tr_meta = ctk.CTkLabel(foot, text="", font=self.f_label, text_color=C["muted"])
         self.tr_meta.pack(side="right", padx=6)
 
@@ -338,6 +347,7 @@ class UI:
                       corner_radius=8, fg_color="transparent", hover_color=C["primary_cont"],
                       text_color=C["primary"],
                       command=lambda: self.copy(self.last_gr and self.last_gr["corrected"])).pack(side="right")
+        self.speak_btn(head, self._speech_gr_out).pack(side="right")
         self.gr_out = self.textbox(outc, 70, readonly=True)
         self.gr_out.pack(fill="x", padx=12, pady=(2, 0))
         self.gr_meta = ctk.CTkLabel(outc, text="", font=self.f_label, text_color=C["muted"], height=20, anchor="w")
@@ -468,6 +478,24 @@ class UI:
             sw.pack(side="right")
             self.switches[key] = sw
 
+        c = section("Pronunciation")
+        self.seg_engine = ctk.CTkSegmentedButton(
+            row(c, "Voice"), values=["Windows", "Gemini"], **segd,
+            command=lambda v: self.save({"tts_engine": v.lower()}))
+        self.seg_engine.pack(side="right")
+        self.seg_accent = ctk.CTkSegmentedButton(
+            row(c, "English accent"), values=["US", "UK"], **segd,
+            command=lambda v: self.save({"tts_accent": v.lower()}))
+        self.seg_accent.pack(side="right")
+        self.combo_voice = ctk.CTkComboBox(row(c, "Gemini voice"), **dict(combo, values=GEMINI_VOICES, width=150),
+                                           command=lambda v: self.save({"tts_voice": v}))
+        self.combo_voice.pack(side="right")
+        has_id = self.app.speaker.has_windows_voice("id")
+        ctk.CTkLabel(c, text=("Windows voice for Indonesian: installed" if has_id else
+                              "No Indonesian Windows voice installed: Indonesian text uses Gemini.\n"
+                              "Add one in Windows Settings → Time & language → Speech."),
+                     font=self.f_label, text_color=C["muted"], justify="left", anchor="w").pack(fill="x", padx=12, pady=(0, 8))
+
         c = section("API")
         r = row(c, "API status")
         ok = self.app.llm.ready
@@ -530,6 +558,10 @@ class UI:
             self.bottom_label.configure(text="Lingo v1.0")
         self.set_chip(self.chip_quick, s["grammar_mode"] == "quick")
         self.set_chip(self.chip_detail, s["grammar_mode"] == "detailed")
+        slow = s["tts_slow"]
+        self.btn_speed.configure(text="0.75×" if slow else "1×",
+                                 fg_color=C["primary_cont"] if slow else "transparent",
+                                 text_color=C["primary"] if slow else C["muted"])
 
     def render_settings(self):
         s = self.app.settings
@@ -539,6 +571,9 @@ class UI:
         for k, b in self.hk_btns.items():
             b.configure(text=fmt(s[k]), border_color=C["outline"])
         self.seg_theme.set(s["theme"].capitalize())
+        self.seg_engine.set(s["tts_engine"].capitalize())
+        self.seg_accent.set(s["tts_accent"].upper())
+        self.combo_voice.set(s["tts_voice"])
         self.seg_lang.set("Indonesia" if s["explain_lang"] == "id" else "English")
         for k, sw in self.switches.items():
             sw.select() if s[k] else sw.deselect()
@@ -718,6 +753,8 @@ class UI:
             bg, fg = TYPE_BADGE.get(i["type"], ("subtle", "muted"))
             ctk.CTkLabel(top, text=f"  {i['type']}  ", font=self.f_label, fg_color=C[bg], text_color=C[fg],
                          corner_radius=10, height=20).pack(side="right")
+            if i["right"]:
+                self.speak_btn(top, lambda i=i: (i["right"], "en"), size=22).pack(side="right", padx=(0, 4))
             ctk.CTkLabel(top, text=f"{i['wrong'] or '∅'}  →  {i['right'] or '∅'}", font=self.f_label_b,
                          text_color=C["text"], anchor="w", justify="left", wraplength=250).pack(side="left", fill="x")
             if i["explanation"]:
@@ -882,6 +919,7 @@ class UI:
                 return self._on_record_key(e)
             if e.keysym == "Escape":
                 self.app.cancel()
+                self.app.stop_speaking()
                 self.hide()
         r.bind_all("<KeyPress>", key, add="+")
 
@@ -895,6 +933,8 @@ class UI:
                     self._hotkey(msg[1], msg[2])
                 elif msg[0] == "show":
                     self.show()
+                elif msg[0] == "tts":
+                    self._on_tts(msg[1], msg[2])
                 elif msg[0] == "quit":
                     self.quit()
         except queue.Empty:
@@ -945,6 +985,7 @@ class UI:
         (self.tr_in if self.view == "translate" else self.gr_in).focus_set()
 
     def hide(self):
+        self.app.stop_speaking()
         self.root.withdraw()
         self.root.after(800, _trim_memory)
 
@@ -954,6 +995,63 @@ class UI:
                 self.tray.stop()
         finally:
             self.root.destroy()
+
+    # ================= pronunciation =================
+
+    def speak_btn(self, master, get_speech, size=24):
+        """Speaker button. get_speech() -> (text, lang). Clicking while it plays stops it."""
+        b = ctk.CTkButton(master, text=ICON["volume"], font=self.f_icon_s, width=size, height=size, corner_radius=6,
+                          fg_color="transparent", hover_color=C["subtle"], text_color=C["muted"])
+        b.configure(command=lambda: self.toggle_speak(b, get_speech))
+        return b
+
+    def toggle_speak(self, btn, get_speech):
+        if self._speak_btn is btn:
+            self.app.stop_speaking()
+            return
+        text, lang = get_speech()
+        if not (text or "").strip():
+            return self.toast("Nothing to read yet")
+        self._set_speak_btn(btn)
+        self.app.speak(text, lang)
+
+    def _set_speak_btn(self, btn):
+        old, self._speak_btn = self._speak_btn, btn
+        if old is not None and old.winfo_exists():
+            old.configure(text=ICON["volume"], text_color=C["muted"], fg_color="transparent")
+        if btn is not None:
+            btn.configure(text=ICON["stop"], text_color=C["primary"], fg_color=C["primary_cont"])
+
+    def _on_tts(self, playing, error):
+        if error:
+            self.toast(error, 4000)
+        if not playing:
+            self._set_speak_btn(None)
+
+    def toggle_speed(self):
+        slow = not self.app.settings["tts_slow"]
+        self.save({"tts_slow": slow})
+        self.toast("Pronunciation speed: 0.75×" if slow else "Pronunciation speed: 1×")
+
+    @staticmethod
+    def _selected(box) -> str:
+        try:
+            return box._textbox.get("sel.first", "sel.last")
+        except tk.TclError:
+            return ""
+
+    def _speech_tr_in(self):
+        text = self._selected(self.tr_in) or self.tr_in.get("1.0", "end-1c")
+        return text, detect(text)
+
+    def _speech_tr_out(self):
+        t = self.last_tr
+        text = self._selected(self.tr_out) or (t["translation"] if t else "")
+        return text, (t["tgt"] if t else detect(text))
+
+    def _speech_gr_out(self):
+        text = self._selected(self.gr_out) or (self.last_gr["corrected"] if self.last_gr else "")
+        return text, "en"
 
     # ================= misc =================
 

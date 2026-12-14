@@ -17,6 +17,7 @@ def setup_logging():
         filename=LOG_FILE, level=logging.INFO, encoding="utf-8",
         format="%(asctime)s %(levelname)s %(threadName)s: %(message)s",
     )
+    logging.getLogger("comtypes").setLevel(logging.WARNING)  # its cache-dir notices are noise
     sys.excepthook = lambda *exc: logging.critical("Unhandled error", exc_info=exc)
     threading.excepthook = lambda a: logging.error(
         "Error in thread %s", a.thread.name if a.thread else "?", exc_info=(a.exc_type, a.exc_value, a.exc_traceback))

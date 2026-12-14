@@ -32,7 +32,14 @@ DEFAULTS = {
     "start_with_windows": False,
     "grammar_mode": "quick",    # quick | detailed
     "explain_lang": "id",       # id | en  (language of grammar explanations)
+    # pronunciation
+    "tts_engine": "windows",    # windows (free, offline) | gemini (natural voice)
+    "tts_accent": "us",         # us | uk
+    "tts_slow": False,          # 0.75x speed
+    "tts_model": "gemini-3.8-flash-lite-tts",
+    "tts_voice": "Kore",        # Gemini prebuilt voice
 }
+AUDIO_CACHE_DIR = DATA_DIR / "audio"
 
 MODEL_SUGGESTIONS = [
     "gemini-3.5-flash-lite",

@@ -4,3 +4,4 @@ keyboard>=0.13.5
 pystray>=0.19.5
 pillow>=11
 pyperclip>=1.9
+comtypes>=1.4

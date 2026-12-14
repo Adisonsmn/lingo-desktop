@@ -6,8 +6,8 @@ import time
 
 import pyperclip
 
-from . import llm, system
-from .config import HISTORY_DB, Settings, load_api_key
+from . import llm, system, tts
+from .config import AUDIO_CACHE_DIR, HISTORY_DB, Settings, load_api_key
 from .history import History
 from .langdetect import detect
 
@@ -15,7 +15,10 @@ from .langdetect import detect
 class App:
     def __init__(self):
         self.settings = Settings()
-        self.llm = llm.LLM(load_api_key())
+        api_key = load_api_key()
+        self.llm = llm.LLM(api_key)
+        self.on_tts = lambda playing, error: None  # set by the UI
+        self.speaker = tts.Speaker(api_key, AUDIO_CACHE_DIR, on_state=lambda p, e=None: self.on_tts(p, e))
         self.history = History(HISTORY_DB)
         self.hotkeys = system.Hotkeys()
         self.on_event = lambda e: None  # set by the UI
@@ -40,6 +43,16 @@ class App:
             logging.exception("Could not read the selected text")
         logging.info("Selected text: %d chars", len(text))
         self.on_hotkey(tab, text)
+
+    # ---------- pronunciation ----------
+
+    def speak(self, text: str, lang: str):
+        s = self.settings
+        self.speaker.speak(text, lang, engine=s["tts_engine"], accent=s["tts_accent"], slow=s["tts_slow"],
+                           gemini_model=s["tts_model"], gemini_voice=s["tts_voice"])
+
+    def stop_speaking(self):
+        self.speaker.stop()
 
     # ---------- settings ----------
 
