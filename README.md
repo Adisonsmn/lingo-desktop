@@ -125,3 +125,7 @@ build.bat          build dist\Lingo\Lingo.exe
 ```
 
 **How the hotkey works:** Lingo listens for the shortcut, sends `Ctrl+C` to the focused app to copy the selected text, restores your previous clipboard text, then opens and runs the request.
+
+## License
+
+[MIT](LICENSE) © 2026 Adisonsmn
