@@ -499,14 +499,67 @@ class UI:
         c = section("API")
         r = row(c, "API status")
         ok = self.app.llm.ready
-        ctk.CTkLabel(r, text=("Connected (.env)" if ok else "Key missing"), font=self.f_label_b,
-                     text_color=C["success" if ok else "error"]).pack(side="right")
-        ctk.CTkLabel(r, text="●", font=self.f_small, text_color=C["success" if ok else "error"]).pack(side="right", padx=4)
+        self.api_status_label = ctk.CTkLabel(
+            r, text=("Connected (.env)" if ok else "Key missing"), font=self.f_label_b,
+            text_color=C["success" if ok else "error"],
+        )
+        self.api_status_label.pack(side="right")
+        self.api_status_dot = ctk.CTkLabel(
+            r, text="●", font=self.f_small, text_color=C["success" if ok else "error"],
+        )
+        self.api_status_dot.pack(side="right", padx=4)
+
+        r = row(c, "API key")
+        self._api_key_visible = False
+        self.api_key_entry = ctk.CTkEntry(
+            r, width=150, height=30, font=self.f_mono, corner_radius=8, show="*",
+            fg_color=C["subtle"], border_color=C["outline"], text_color=C["text"],
+            placeholder_text="Enter API key", placeholder_text_color=C["muted"],
+        )
+        if self.app.llm.api_key:
+            self.api_key_entry.insert(0, self.app.llm.api_key)
+        self.api_key_entry.pack(side="right", padx=(6, 0))
+        self.api_key_toggle = ctk.CTkButton(
+            r, text="Show", font=self.f_label, width=48, height=28, corner_radius=8,
+            fg_color=C["subtle"], hover_color=C["outline"], text_color=C["text"],
+            command=self._toggle_api_key_visibility,
+        )
+        self.api_key_toggle.pack(side="right")
+        ctk.CTkButton(
+            r, text="Save", font=self.f_label, width=48, height=28, corner_radius=8,
+            fg_color=C["primary"], hover_color=C["primary_hover"], text_color="white",
+            command=self._save_api_key,
+        ).pack(side="right")
 
         ctk.CTkButton(sc, text="Quit Lingo", font=self.f_label, width=0, height=28, corner_radius=8,
                       fg_color="transparent", hover_color=C["error_cont"], text_color=C["error"],
                       command=self.quit).pack(pady=12)
         return v
+
+    def _toggle_api_key_visibility(self):
+        self._api_key_visible = not self._api_key_visible
+        self.api_key_entry.configure(show="" if self._api_key_visible else "*")
+        self.api_key_toggle.configure(text="Hide" if self._api_key_visible else "Show")
+
+    def _save_api_key(self):
+        api_key = self.api_key_entry.get().strip()
+        if not api_key:
+            self.toast("Enter an API key first.")
+            return
+        try:
+            self.app.update_api_key(api_key)
+        except (OSError, ValueError) as e:
+            self.toast(f"Could not save API key: {e}", 4000)
+            return
+
+        self.api_key_entry.delete(0, "end")
+        self.api_key_entry.insert(0, api_key)
+        self._api_key_visible = False
+        self.api_key_entry.configure(show="*")
+        self.api_key_toggle.configure(text="Show")
+        self.api_status_label.configure(text="Connected (.env)", text_color=C["success"])
+        self.api_status_dot.configure(text_color=C["success"])
+        self.toast("API key saved and applied.")
 
     # ================= navigation & state =================
 

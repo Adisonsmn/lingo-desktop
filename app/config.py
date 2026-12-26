@@ -5,7 +5,7 @@ import sys
 import threading
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv, set_key
 
 APP_NAME = "Lingo"
 
@@ -50,16 +50,41 @@ MODEL_SUGGESTIONS = [
 ]
 
 
+def _env_path() -> Path:
+    for path in (HOME_DIR / ".env", Path.cwd() / ".env"):
+        if path.exists():
+            return path
+    return HOME_DIR / ".env"
+
+
 def load_api_key() -> str:
-    for p in (HOME_DIR / ".env", Path.cwd() / ".env"):
-        if p.exists():
-            load_dotenv(p, override=False)
-            break
+    path = _env_path()
+    if path.exists():
+        load_dotenv(path, override=False)
     for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "API_KEY"):
         val = (os.environ.get(name) or "").strip().strip('"').strip("'")
         if val:
             return val
     return ""
+
+
+def save_api_key(api_key: str) -> Path:
+    api_key = api_key.strip()
+    if not api_key:
+        raise ValueError("API key cannot be empty")
+    if "\n" in api_key or "\r" in api_key:
+        raise ValueError("API key must be a single line")
+
+    path = _env_path()
+    values = dotenv_values(path) if path.exists() else {}
+    names = [name for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "API_KEY") if name in values]
+    if not names:
+        names = ["API_KEY"]
+    for name in names:
+        success, _, _ = set_key(str(path), name, api_key, quote_mode="always")
+        if not success:
+            raise OSError(f"Could not update {path}")
+    return path
 
 
 class Settings:

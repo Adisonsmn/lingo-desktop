@@ -7,7 +7,7 @@ import time
 import pyperclip
 
 from . import llm, system, tts
-from .config import AUDIO_CACHE_DIR, HISTORY_DB, Settings, load_api_key
+from .config import AUDIO_CACHE_DIR, HISTORY_DB, Settings, load_api_key, save_api_key
 from .history import History
 from .langdetect import detect
 
@@ -71,6 +71,12 @@ class App:
             except OSError as e:
                 errors.append(f"Gagal mengatur autostart: {e}")
         return errors
+
+    def update_api_key(self, api_key: str):
+        api_key = api_key.strip()
+        save_api_key(api_key)
+        self.llm.api_key = api_key
+        self.speaker.api_key = api_key
 
     # ---------- jobs ----------
 

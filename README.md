@@ -94,6 +94,8 @@ Lingo has to be running (in the tray) for the hotkeys to work. Turn on **Setting
 
 **Indonesian pronunciation:** Windows ships with English voices only. Without an Indonesian voice, Lingo reads Indonesian text with Gemini. To use a free offline voice instead, add one in **Windows Settings → Time & language → Speech → Add voices → Indonesian**, then restart Lingo.
 
+In **Settings → API**, edit the masked **API key** field and select **Save** to update the key in `.env` and apply it immediately. **Show** reveals the full key only in the field; the key does not identify the Google account.
+
 You can type any Gemini model name into the model fields. Settings are stored in `%APPDATA%\Lingo\settings.json`.
 
 ## Build a standalone .exe (optional)
